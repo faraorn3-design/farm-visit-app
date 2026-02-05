@@ -1,0 +1,1714 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Farm Visit - Linneo Cannatech+</title>
+  
+  <!-- PWA Meta Tags -->
+  <meta name="application-name" content="Farm Visit">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Farm Visit">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="Application de rapport de visite de fermes pour Linneo et Cannatech+">
+  
+  <!-- iOS Splash Screens -->
+  <link rel="apple-touch-startup-image" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1125 2436'><rect width='1125' height='2436' fill='%230f172a'/></svg>">
+  
+  <!-- App Icon -->
+  <link rel="apple-touch-icon" sizes="180x180" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='grad' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' style='stop-color:%233b82f6;stop-opacity:1' /%3E%3Cstop offset='100%25' style='stop-color:%2310b981;stop-opacity:1' /%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' fill='url(%23grad)' rx='40'/%3E%3Cpath d='M45 70 L90 50 L135 70 L135 130 L90 150 L45 130 Z' fill='white' opacity='0.9'/%3E%3Ctext x='90' y='100' text-anchor='middle' dominant-baseline='central' font-size='28' font-weight='bold' fill='%233b82f6' font-family='Arial'%3EFV%3C/text%3E%3C/svg%3E">
+  
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' style='stop-color:%233b82f6' /%3E%3Cstop offset='100%25' style='stop-color:%2310b981' /%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' fill='url(%23g)' rx='20'/%3E%3Ctext x='50' y='50' text-anchor='middle' dominant-baseline='central' font-size='40' font-weight='bold' fill='white'%3EFV%3C/text%3E%3C/svg%3E">
+  
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+    }
+    
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overscroll-behavior: none;
+      background: #0f172a;
+    }
+    
+    .app-container {
+      min-height: 100vh;
+      min-height: -webkit-fill-available;
+    }
+    
+    /* iOS safe area support */
+    @supports (padding: max(0px)) {
+      .safe-area-top {
+        padding-top: env(safe-area-inset-top);
+      }
+      .safe-area-bottom {
+        padding-bottom: env(safe-area-inset-bottom);
+      }
+      .safe-area-left {
+        padding-left: env(safe-area-inset-left);
+      }
+      .safe-area-right {
+        padding-right: env(safe-area-inset-right);
+      }
+    }
+    
+    /* Prevent zoom on input focus (iOS) */
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+    
+    /* Smooth scrolling */
+    html {
+      scroll-behavior: smooth;
+    }
+    
+    * {
+      -webkit-overflow-scrolling: touch;
+    }
+    
+    /* Hide scrollbar but keep functionality */
+    ::-webkit-scrollbar {
+      display: none;
+    }
+    
+    /* Installation banner animation */
+    @keyframes slideDown {
+      from {
+        transform: translateY(-100%);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+    
+    .install-banner {
+      animation: slideDown 0.5s ease-out;
+    }
+    
+    /* Loading animation */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    
+    .spinner {
+      animation: spin 1s linear infinite;
+    }
+    
+    /* Pulse animation for save button */
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.8; }
+    }
+    
+    .pulse-animation {
+      animation: pulse 2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useCallback } = React;
+
+    // Service Worker for offline support
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        const swCode = `
+          const CACHE_NAME = 'farm-visit-v1';
+          
+          self.addEventListener('install', (e) => {
+            console.log('Service Worker: Installed');
+            self.skipWaiting();
+          });
+          
+          self.addEventListener('activate', (e) => {
+            console.log('Service Worker: Activated');
+            e.waitUntil(
+              caches.keys().then(cacheNames => {
+                return Promise.all(
+                  cacheNames.map(cache => {
+                    if (cache !== CACHE_NAME) {
+                      return caches.delete(cache);
+                    }
+                  })
+                );
+              })
+            );
+          });
+          
+          self.addEventListener('fetch', (e) => {
+            e.respondWith(
+              fetch(e.request).catch(() => caches.match(e.request))
+            );
+          });
+        `;
+        
+        const blob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(blob);
+        
+        navigator.serviceWorker.register(swUrl)
+          .then(reg => console.log('✓ Service Worker registered'))
+          .catch(err => console.log('✗ SW registration failed:', err));
+      });
+    }
+
+    // Enhanced LocalStorage with error handling and backup
+    const storage = {
+      get(key) {
+        try {
+          const value = localStorage.getItem(key);
+          if (!value) return null;
+          return { key, value, shared: false };
+        } catch (error) {
+          console.error('Storage get error:', error);
+          return null;
+        }
+      },
+      set(key, value) {
+        try {
+          localStorage.setItem(key, value);
+          // Create backup
+          localStorage.setItem(`backup_${key}`, value);
+          return { key, value, shared: false };
+        } catch (error) {
+          console.error('Storage set error:', error);
+          // Try to free space by removing old backups
+          try {
+            const keys = Object.keys(localStorage);
+            keys.forEach(k => {
+              if (k.startsWith('backup_report:') && k !== `backup_${key}`) {
+                localStorage.removeItem(k);
+              }
+            });
+            localStorage.setItem(key, value);
+            return { key, value, shared: false };
+          } catch (e) {
+            alert('Espace de stockage insuffisant. Supprimez quelques anciens rapports.');
+            return null;
+          }
+        }
+      },
+      delete(key) {
+        try {
+          localStorage.removeItem(key);
+          localStorage.removeItem(`backup_${key}`);
+          return { key, deleted: true, shared: false };
+        } catch (error) {
+          console.error('Storage delete error:', error);
+          return null;
+        }
+      },
+      list(prefix = '') {
+        try {
+          const keys = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key && key.startsWith(prefix) && !key.startsWith('backup_')) {
+              keys.push(key);
+            }
+          }
+          return { keys, prefix, shared: false };
+        } catch (error) {
+          console.error('Storage list error:', error);
+          return { keys: [], prefix, shared: false };
+        }
+      },
+      getStorageInfo() {
+        try {
+          let total = 0;
+          for (let key in localStorage) {
+            if (localStorage.hasOwnProperty(key)) {
+              total += localStorage[key].length + key.length;
+            }
+          }
+          return {
+            used: (total / 1024).toFixed(2) + ' KB',
+            available: '~5 MB',
+            itemCount: localStorage.length
+          };
+        } catch (error) {
+          return { used: 'Unknown', available: '~5 MB', itemCount: 0 };
+        }
+      }
+    };
+
+    // Icons components
+    const ChevronDown = ({ size = 24, className = "" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <polyline points="6 9 12 15 18 9"></polyline>
+      </svg>
+    );
+
+    const ChevronUp = ({ size = 24, className = "" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <polyline points="18 15 12 9 6 15"></polyline>
+      </svg>
+    );
+
+    const Save = ({ size = 24, className = "" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+        <polyline points="17 21 17 13 7 13 7 21"></polyline>
+        <polyline points="7 3 7 8 15 8"></polyline>
+      </svg>
+    );
+
+    const FileDown = ({ size = 24, className = "" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+        <line x1="12" y1="18" x2="12" y2="12"></line>
+        <polyline points="9 15 12 18 15 15"></polyline>
+      </svg>
+    );
+
+    const Plus = ({ size = 24, className = "" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+    );
+
+    const Trash2 = ({ size = 24, className = "" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <polyline points="3 6 5 6 21 6"></polyline>
+        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+        <line x1="10" y1="11" x2="10" y2="17"></line>
+        <line x1="14" y1="11" x2="14" y2="17"></line>
+      </svg>
+    );
+
+    const X = ({ size = 24, className = "" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    );
+
+    const Share = ({ size = 24, className = "" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+        <polyline points="16 6 12 2 8 6"></polyline>
+        <line x1="12" y1="2" x2="12" y2="15"></line>
+      </svg>
+    );
+
+    const FileText = ({ size = 24, className = "" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+        <line x1="16" y1="13" x2="8" y2="13"></line>
+        <line x1="16" y1="17" x2="8" y2="17"></line>
+        <polyline points="10 9 9 9 8 9"></polyline>
+      </svg>
+    );
+
+    const Camera = ({ size = 24, className = "" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+        <circle cx="12" cy="13" r="4"></circle>
+      </svg>
+    );
+
+    const Image = ({ size = 24, className = "" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+        <polyline points="21 15 16 10 5 21"></polyline>
+      </svg>
+    );
+
+    const Info = ({ size = 24, className = "" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="12" y1="16" x2="12" y2="12"></line>
+        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+      </svg>
+    );
+
+    function FarmVisitApp() {
+      const [language, setLanguage] = useState('fr');
+      const [savedReports, setSavedReports] = useState([]);
+      const [currentReport, setCurrentReport] = useState(null);
+      const [expandedSections, setExpandedSections] = useState({});
+      const [showIOSInstall, setShowIOSInstall] = useState(false);
+      const [showInstallHelp, setShowInstallHelp] = useState(false);
+      const [isLoading, setIsLoading] = useState(true);
+      const [showPhotoModal, setShowPhotoModal] = useState(false);
+      const [photos, setPhotos] = useState([]);
+
+      useEffect(() => {
+        // Initial load
+        setTimeout(() => {
+          loadReports();
+          setIsLoading(false);
+        }, 500);
+        
+        // Check if iOS Safari and not installed
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+        const isInStandaloneMode = window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
+        
+        if (isIOS && !isInStandaloneMode) {
+          // Show install prompt after 2 seconds
+          setTimeout(() => setShowIOSInstall(true), 2000);
+        }
+      }, []);
+
+      // Load photos when report changes
+      useEffect(() => {
+        if (currentReport && currentReport.photos) {
+          setPhotos(currentReport.photos);
+        } else {
+          setPhotos([]);
+        }
+      }, [currentReport]);
+
+      const loadReports = useCallback(() => {
+        try {
+          const result = storage.list('report:');
+          if (result && result.keys && result.keys.length > 0) {
+            const reports = result.keys.map((key) => {
+              try {
+                const data = storage.get(key);
+                if (data && data.value) {
+                  const parsed = JSON.parse(data.value);
+                  return { id: key, ...parsed };
+                }
+              } catch (error) {
+                console.error('Error parsing report:', key, error);
+              }
+              return null;
+            }).filter(Boolean);
+            
+            // Sort by last modified (most recent first)
+            reports.sort((a, b) => {
+              const dateA = new Date(a.lastModified || a.date);
+              const dateB = new Date(b.lastModified || b.date);
+              return dateB - dateA;
+            });
+            
+            setSavedReports(reports);
+            console.log('✓ Loaded', reports.length, 'reports');
+          } else {
+            setSavedReports([]);
+            console.log('No reports found');
+          }
+        } catch (error) {
+          console.error('Error loading reports:', error);
+          setSavedReports([]);
+        }
+      }, []);
+
+      const saveReport = useCallback(() => {
+        if (!currentReport) {
+          alert(language === 'fr' ? 'Aucun rapport à sauvegarder' : 'No report to save');
+          return;
+        }
+        
+        if (!currentReport.farmName || !currentReport.date) {
+          alert(language === 'fr' ? 'Veuillez renseigner au minimum le nom de la ferme et la date' : 'Please provide at least farm name and date');
+          return;
+        }
+        
+        try {
+          const reportId = currentReport.id || `report:${Date.now()}`;
+          const reportData = {
+            ...currentReport,
+            photos: photos, // Save photos with report
+            id: reportId,
+            lastModified: new Date().toISOString()
+          };
+          
+          const result = storage.set(reportId, JSON.stringify(reportData));
+          
+          if (result) {
+            setCurrentReport(reportData);
+            loadReports();
+            
+            // Show success with vibration if available
+            if (navigator.vibrate) {
+              navigator.vibrate(50);
+            }
+            
+            alert(language === 'fr' ? '✅ Rapport sauvegardé avec succès !' : '✅ Report saved successfully!');
+            console.log('✓ Report saved:', reportId);
+          } else {
+            alert(language === 'fr' ? '❌ Erreur de sauvegarde' : '❌ Save error');
+          }
+        } catch (error) {
+          console.error('Save error:', error);
+          alert(language === 'fr' ? '❌ Erreur: ' + error.message : '❌ Error: ' + error.message);
+        }
+      }, [currentReport, language, loadReports, photos]);
+
+      // Photo functions
+      const handleTakePhoto = useCallback(() => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.capture = 'environment'; // Use back camera on mobile
+        
+        input.onchange = (e) => {
+          const file = e.target.files[0];
+          if (file) {
+            // Check file size (limit to 5MB)
+            if (file.size > 5 * 1024 * 1024) {
+              alert(language === 'fr' ? '⚠️ Photo trop grande (max 5MB)' : '⚠️ Photo too large (max 5MB)');
+              return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = (event) => {
+              const newPhoto = {
+                id: Date.now(),
+                data: event.target.result,
+                caption: '',
+                timestamp: new Date().toISOString()
+              };
+              setPhotos(prev => [...prev, newPhoto]);
+              setShowPhotoModal(true);
+            };
+            reader.readAsDataURL(file);
+          }
+        };
+        
+        input.click();
+      }, [language]);
+
+      const handleSelectPhoto = useCallback(() => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.multiple = true;
+        
+        input.onchange = (e) => {
+          const files = Array.from(e.target.files);
+          
+          files.forEach(file => {
+            if (file.size > 5 * 1024 * 1024) {
+              alert(language === 'fr' ? '⚠️ Une ou plusieurs photos trop grandes (max 5MB)' : '⚠️ One or more photos too large (max 5MB)');
+              return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = (event) => {
+              const newPhoto = {
+                id: Date.now() + Math.random(),
+                data: event.target.result,
+                caption: '',
+                timestamp: new Date().toISOString()
+              };
+              setPhotos(prev => [...prev, newPhoto]);
+            };
+            reader.readAsDataURL(file);
+          });
+          
+          setShowPhotoModal(true);
+        };
+        
+        input.click();
+      }, [language]);
+
+      const deletePhoto = useCallback((photoId) => {
+        if (window.confirm(language === 'fr' ? 'Supprimer cette photo ?' : 'Delete this photo?')) {
+          setPhotos(prev => prev.filter(p => p.id !== photoId));
+        }
+      }, [language]);
+
+      const updatePhotoCaption = useCallback((photoId, caption) => {
+        setPhotos(prev => prev.map(p => 
+          p.id === photoId ? { ...p, caption } : p
+        ));
+      }, []);
+
+      const createNewReport = useCallback(() => {
+        setCurrentReport({
+          farmName: '',
+          date: new Date().toISOString().split('T')[0],
+          ...getEmptyFormData()
+        });
+        setExpandedSections({ section1: true });
+      }, []);
+
+      const loadReport = useCallback((reportId) => {
+        try {
+          const data = storage.get(reportId);
+          if (data && data.value) {
+            const parsed = JSON.parse(data.value);
+            setCurrentReport(parsed);
+            setExpandedSections({});
+            console.log('✓ Report loaded:', reportId);
+          } else {
+            alert(language === 'fr' ? 'Rapport introuvable' : 'Report not found');
+          }
+        } catch (error) {
+          console.error('Error loading report:', error);
+          alert(language === 'fr' ? 'Erreur de chargement' : 'Loading error');
+        }
+      }, [language]);
+
+      const deleteReport = useCallback((reportId) => {
+        if (window.confirm(language === 'fr' ? '⚠️ Supprimer définitivement ce rapport ?' : '⚠️ Permanently delete this report?')) {
+          try {
+            const result = storage.delete(reportId);
+            if (result) {
+              loadReports();
+              if (currentReport?.id === reportId) {
+                setCurrentReport(null);
+              }
+              
+              if (navigator.vibrate) {
+                navigator.vibrate([50, 100, 50]);
+              }
+              
+              console.log('✓ Report deleted:', reportId);
+            }
+          } catch (error) {
+            console.error('Error deleting report:', error);
+            alert(language === 'fr' ? 'Erreur de suppression' : 'Delete error');
+          }
+        }
+      }, [currentReport, language, loadReports]);
+
+      const exportReport = useCallback(() => {
+        if (!currentReport) return;
+        
+        const dataStr = JSON.stringify(currentReport, null, 2);
+        const dataBlob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(dataBlob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `farm_visit_${currentReport.farmName || 'report'}_${currentReport.date}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+        
+        alert(language === 'fr' ? '✅ Rapport exporté !' : '✅ Report exported!');
+      }, [currentReport, language]);
+
+      const exportToPDF = useCallback(() => {
+        if (!currentReport) return;
+        
+        try {
+          const { jsPDF } = window.jspdf;
+          const doc = new jsPDF();
+          
+          const pageWidth = doc.internal.pageSize.getWidth();
+          const pageHeight = doc.internal.pageSize.getHeight();
+          const margin = 15;
+          const contentWidth = pageWidth - (2 * margin);
+          let yPosition = margin;
+          
+          // Helper function to add text with automatic page break
+          const addText = (text, fontSize, isBold = false, color = [0, 0, 0]) => {
+            if (yPosition > pageHeight - 20) {
+              doc.addPage();
+              yPosition = margin;
+            }
+            
+            doc.setFontSize(fontSize);
+            doc.setFont('helvetica', isBold ? 'bold' : 'normal');
+            doc.setTextColor(color[0], color[1], color[2]);
+            
+            const lines = doc.splitTextToSize(text, contentWidth);
+            lines.forEach(line => {
+              if (yPosition > pageHeight - 20) {
+                doc.addPage();
+                yPosition = margin;
+              }
+              doc.text(line, margin, yPosition);
+              yPosition += fontSize * 0.5;
+            });
+            yPosition += 3;
+          };
+          
+          // Title
+          doc.setFillColor(59, 130, 246);
+          doc.rect(0, 0, pageWidth, 40, 'F');
+          doc.setTextColor(255, 255, 255);
+          doc.setFontSize(24);
+          doc.setFont('helvetica', 'bold');
+          doc.text('FARM VISIT REPORT', pageWidth / 2, 15, { align: 'center' });
+          doc.setFontSize(14);
+          doc.text('LINNEO / CANNATECH+', pageWidth / 2, 25, { align: 'center' });
+          doc.setTextColor(0, 0, 0);
+          
+          yPosition = 50;
+          
+          // Farm Name and Date
+          addText(`${language === 'fr' ? 'Ferme' : 'Farm'}: ${currentReport.farmName || 'N/A'}`, 18, true, [31, 71, 136]);
+          addText(`${language === 'fr' ? 'Date de visite' : 'Visit Date'}: ${currentReport.date || 'N/A'}`, 12, false);
+          yPosition += 5;
+          
+          // Helper to add section
+          const addSection = (title, fields) => {
+            yPosition += 5;
+            doc.setFillColor(59, 130, 246);
+            doc.rect(margin, yPosition - 5, contentWidth, 8, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(14);
+            doc.setFont('helvetica', 'bold');
+            doc.text(title, margin + 2, yPosition);
+            yPosition += 10;
+            doc.setTextColor(0, 0, 0);
+            
+            fields.forEach(field => {
+              if (currentReport[field.key]) {
+                addText(`${field.label}: ${currentReport[field.key]}`, 10, false);
+              }
+            });
+          };
+          
+          // Section 1: Identity & Context
+          addSection(
+            language === 'fr' ? '1. IDENTITÉ & CONTEXTE' : '1. IDENTITY & CONTEXT',
+            [
+              { key: 'legalName', label: language === 'fr' ? 'Nom légal' : 'Legal name' },
+              { key: 'location', label: language === 'fr' ? 'Localisation' : 'Location' },
+              { key: 'distance', label: language === 'fr' ? 'Distance aéroport' : 'Airport distance' },
+              { key: 'duration', label: language === 'fr' ? 'Durée visite' : 'Visit duration' },
+              { key: 'people', label: language === 'fr' ? 'Interlocuteurs' : 'People present' },
+              { key: 'cultivationType', label: language === 'fr' ? 'Type culture' : 'Cultivation type' },
+              { key: 'totalArea', label: language === 'fr' ? 'Surface (m²)' : 'Area (m²)' },
+              { key: 'yearEstablished', label: language === 'fr' ? 'Année création' : 'Year established' },
+              { key: 'otherClients', label: language === 'fr' ? 'Autres clients' : 'Other clients' },
+              { key: 'generalNotes', label: language === 'fr' ? 'Notes générales' : 'General notes' }
+            ]
+          );
+          
+          // Section 2: Structure & Infrastructure
+          addSection(
+            language === 'fr' ? '2. STRUCTURE & INFRASTRUCTURE' : '2. STRUCTURE & INFRASTRUCTURE',
+            [
+              { key: 'totalRooms', label: language === 'fr' ? 'Total rooms' : 'Total rooms' },
+              { key: 'activeRooms', label: language === 'fr' ? 'Rooms actives' : 'Active rooms' },
+              { key: 'avgRoomSize', label: language === 'fr' ? 'Taille moyenne room' : 'Avg room size' },
+              { key: 'doubleTier', label: 'Double-tier' },
+              { key: 'irrigation', label: 'Irrigation' },
+              { key: 'climate', label: 'Climate control' },
+              { key: 'facilityAge', label: language === 'fr' ? 'Âge installations' : 'Facility age' },
+              { key: 'fieldObs', label: language === 'fr' ? 'Observations' : 'Observations' },
+              { key: 'secureAccess', label: language === 'fr' ? 'Accès sécurisé' : 'Secure access' },
+              { key: 'hygiene', label: language === 'fr' ? 'Hygiène' : 'Hygiene' },
+              { key: 'traceability', label: language === 'fr' ? 'Traçabilité' : 'Traceability' },
+              { key: 'sops', label: 'SOPs' }
+            ]
+          );
+          
+          // Section 3: Production
+          addSection(
+            language === 'fr' ? '3. PRODUCTION & CAPACITÉ' : '3. PRODUCTION & CAPACITY',
+            [
+              { key: 'cycleDuration', label: language === 'fr' ? 'Durée cycle (sem)' : 'Cycle duration (weeks)' },
+              { key: 'harvestsYear', label: language === 'fr' ? 'Récoltes/an' : 'Harvests/year' },
+              { key: 'currentProd', label: language === 'fr' ? 'Production actuelle' : 'Current production' },
+              { key: 'maxRealProd', label: language === 'fr' ? 'Production max' : 'Max production' },
+              { key: 'shortTerm', label: language === 'fr' ? 'Court terme' : 'Short term' },
+              { key: 'mediumTerm', label: language === 'fr' ? 'Moyen terme' : 'Medium term' },
+              { key: 'longTerm', label: language === 'fr' ? 'Long terme' : 'Long term' }
+            ]
+          );
+          
+          // Section 4: Quality
+          addSection(
+            language === 'fr' ? '4. QUALITÉ PRODUIT' : '4. PRODUCT QUALITY',
+            [
+              { key: 'budSize', label: language === 'fr' ? 'Taille buds' : 'Bud size' },
+              { key: 'uniformity', label: language === 'fr' ? 'Uniformité' : 'Uniformity' },
+              { key: 'density', label: language === 'fr' ? 'Densité' : 'Density' },
+              { key: 'avgTHC', label: 'THC moyen' },
+              { key: 'stableGen', label: language === 'fr' ? 'Génétique stable' : 'Stable genetics' },
+              { key: 'finalMoisture', label: language === 'fr' ? 'Humidité finale' : 'Final moisture' },
+              { key: 'curingMethod', label: language === 'fr' ? 'Méthode curing' : 'Curing method' }
+            ]
+          );
+          
+          // Section 5: Post-Harvest
+          addSection(
+            language === 'fr' ? '5. POST-HARVEST & EXPORT' : '5. POST-HARVEST & EXPORT',
+            [
+              { key: 'dryingRoom', label: 'Drying room' },
+              { key: 'packagingType', label: language === 'fr' ? 'Type packaging' : 'Packaging type' },
+              { key: 'bagWeight', label: language === 'fr' ? 'Poids/bag' : 'Weight/bag' },
+              { key: 'hlvd', label: 'HLVd testing' }
+            ]
+          );
+          
+          // Section 6: Compliance
+          addSection(
+            language === 'fr' ? '6. COMPLIANCE & CERTIFICATIONS' : '6. COMPLIANCE & CERTIFICATIONS',
+            [
+              { key: 'gacp', label: 'GACP' },
+              { key: 'gmp', label: 'GMP' },
+              { key: 'gmpPartner', label: language === 'fr' ? 'Partenaire GMP' : 'GMP partner' },
+              { key: 'gmpEU', label: language === 'fr' ? 'Expérience UE' : 'EU experience' }
+            ]
+          );
+          
+          // Section 7: Logistics
+          addSection(
+            language === 'fr' ? '7. LOGISTIQUE & EXPORT' : '7. LOGISTICS & EXPORT',
+            [
+              { key: 'euExport', label: language === 'fr' ? 'Export UE' : 'EU export' },
+              { key: 'forwarder', label: 'Forwarder' },
+              { key: 'incoterm', label: 'Incoterm' },
+              { key: 'exportTimeline', label: language === 'fr' ? 'Délai export' : 'Export timeline' }
+            ]
+          );
+          
+          // Section 8: Commercial
+          addSection(
+            language === 'fr' ? '8. CONDITIONS COMMERCIALES' : '8. COMMERCIAL CONDITIONS',
+            [
+              { key: 'greenhouseFOB', label: 'Greenhouse FOB (€/kg)' },
+              { key: 'indoorFOB', label: 'Indoor FOB (€/kg)' },
+              { key: 'moq', label: 'MOQ' },
+              { key: 'volumeFlex', label: language === 'fr' ? 'Flexibilité' : 'Flexibility' },
+              { key: 'paymentTerms', label: language === 'fr' ? 'Conditions paiement' : 'Payment terms' }
+            ]
+          );
+          
+          // Section 9: Strategic
+          addSection(
+            language === 'fr' ? '9. ENGAGEMENT STRATÉGIQUE' : '9. STRATEGIC COMMITMENT',
+            [
+              { key: 'linneoInterest', label: language === 'fr' ? 'Intérêt Linneo' : 'Linneo interest' },
+              { key: 'loiCapability', label: 'LOI capability' },
+              { key: 'behavioralAnalysis', label: language === 'fr' ? 'Analyse comportementale' : 'Behavioral analysis' }
+            ]
+          );
+          
+          // Section 10: Risks
+          addSection(
+            language === 'fr' ? '10. RISQUES & VIGILANCE' : '10. RISKS & WATCHPOINTS',
+            [
+              { key: 'prodRisks', label: language === 'fr' ? 'Risques production' : 'Production risks' },
+              { key: 'qualityRisks', label: language === 'fr' ? 'Risques qualité' : 'Quality risks' },
+              { key: 'regRisks', label: language === 'fr' ? 'Risques réglementaires' : 'Regulatory risks' }
+            ]
+          );
+          
+          // Section 11: Next Steps
+          addSection(
+            language === 'fr' ? '11. NEXT STEPS' : '11. NEXT STEPS',
+            [
+              { key: 'samples', label: 'Samples' },
+              { key: 'sampleQty', label: language === 'fr' ? 'Quantité' : 'Quantity' },
+              { key: 'sampleTimeline', label: language === 'fr' ? 'Délai' : 'Timeline' },
+              { key: 'newVisit', label: language === 'fr' ? 'Nouvelle visite' : 'New visit' }
+            ]
+          );
+          
+          // Section 12: Final Evaluation
+          yPosition += 5;
+          doc.setFillColor(16, 185, 129);
+          doc.rect(margin, yPosition - 5, contentWidth, 8, 'F');
+          doc.setTextColor(255, 255, 255);
+          doc.setFontSize(14);
+          doc.setFont('helvetica', 'bold');
+          doc.text(language === 'fr' ? 'ÉVALUATION FINALE' : 'FINAL EVALUATION', margin + 2, yPosition);
+          yPosition += 10;
+          doc.setTextColor(0, 0, 0);
+          
+          const ratings = [
+            { key: 'reliabilityRating', label: language === 'fr' ? 'Fiabilité' : 'Reliability' },
+            { key: 'qualityRating', label: language === 'fr' ? 'Qualité' : 'Quality' },
+            { key: 'capacityRating', label: language === 'fr' ? 'Capacité' : 'Capacity' },
+            { key: 'complianceRating', label: 'Compliance' },
+            { key: 'priceRating', label: language === 'fr' ? 'Prix' : 'Price' },
+            { key: 'visionRating', label: language === 'fr' ? 'Vision long terme' : 'Long-term vision' }
+          ];
+          
+          ratings.forEach(rating => {
+            if (currentReport[rating.key]) {
+              addText(`${rating.label}: ${currentReport[rating.key]}/5`, 10, true);
+            }
+          });
+          
+          if (currentReport.decision) {
+            yPosition += 3;
+            doc.setFillColor(59, 130, 246);
+            doc.rect(margin, yPosition - 2, contentWidth, 10, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(12);
+            doc.setFont('helvetica', 'bold');
+            doc.text(`${language === 'fr' ? 'DÉCISION' : 'DECISION'}: ${currentReport.decision}`, margin + 2, yPosition + 4);
+            yPosition += 12;
+            doc.setTextColor(0, 0, 0);
+          }
+          
+          if (currentReport.javierComment) {
+            addText(`${language === 'fr' ? 'Commentaire Javier' : 'Javier comment'}: ${currentReport.javierComment}`, 10, false);
+          }
+          
+          if (currentReport.cannatechComment) {
+            addText(`${language === 'fr' ? 'Commentaire Cannatech+' : 'Cannatech+ comment'}: ${currentReport.cannatechComment}`, 10, false);
+          }
+          
+          if (currentReport.summary) {
+            yPosition += 3;
+            addText(language === 'fr' ? 'RÉSUMÉ:' : 'SUMMARY:', 12, true, [16, 185, 129]);
+            addText(currentReport.summary, 10, false);
+          }
+          
+          // Add photos to PDF
+          if (photos && photos.length > 0) {
+            yPosition += 10;
+            doc.setFillColor(16, 185, 129);
+            doc.rect(margin, yPosition - 5, contentWidth, 8, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(14);
+            doc.setFont('helvetica', 'bold');
+            doc.text(language === 'fr' ? 'PHOTOS' : 'PHOTOS', margin + 2, yPosition);
+            yPosition += 10;
+            doc.setTextColor(0, 0, 0);
+            
+            photos.forEach((photo, index) => {
+              // Check if we need a new page
+              if (yPosition > pageHeight - 100) {
+                doc.addPage();
+                yPosition = margin;
+              }
+              
+              try {
+                // Add photo
+                const imgWidth = contentWidth * 0.8;
+                const imgHeight = 80;
+                const imgX = margin + (contentWidth - imgWidth) / 2;
+                
+                doc.addImage(photo.data, 'JPEG', imgX, yPosition, imgWidth, imgHeight);
+                yPosition += imgHeight + 5;
+                
+                // Add caption if exists
+                if (photo.caption) {
+                  doc.setFontSize(9);
+                  doc.setFont('helvetica', 'italic');
+                  doc.setTextColor(100, 100, 100);
+                  const captionLines = doc.splitTextToSize(photo.caption, contentWidth);
+                  captionLines.forEach(line => {
+                    doc.text(line, pageWidth / 2, yPosition, { align: 'center' });
+                    yPosition += 4;
+                  });
+                  doc.setTextColor(0, 0, 0);
+                }
+                
+                yPosition += 8;
+              } catch (error) {
+                console.error('Error adding photo to PDF:', error);
+              }
+            });
+          }
+          
+          // Footer
+          const totalPages = doc.internal.getNumberOfPages();
+          for (let i = 1; i <= totalPages; i++) {
+            doc.setPage(i);
+            doc.setFontSize(8);
+            doc.setTextColor(128, 128, 128);
+            doc.text(
+              `Page ${i} / ${totalPages} - Generated on ${new Date().toLocaleDateString()}`,
+              pageWidth / 2,
+              pageHeight - 10,
+              { align: 'center' }
+            );
+          }
+          
+          // Save PDF
+          const fileName = `Farm_Visit_${currentReport.farmName || 'Report'}_${currentReport.date}.pdf`;
+          doc.save(fileName);
+          
+          // Vibrate if available
+          if (navigator.vibrate) {
+            navigator.vibrate(50);
+          }
+          
+          alert(language === 'fr' ? '✅ PDF généré avec succès !' : '✅ PDF generated successfully!');
+          
+        } catch (error) {
+          console.error('PDF generation error:', error);
+          alert(language === 'fr' ? '❌ Erreur lors de la génération du PDF' : '❌ Error generating PDF');
+        }
+      }, [currentReport, language]);
+
+      const toggleSection = useCallback((section) => {
+        setExpandedSections(prev => ({ ...prev, [section]: !prev[section] }));
+      }, []);
+
+      const updateField = useCallback((field, value) => {
+        setCurrentReport(prev => ({ ...prev, [field]: value }));
+      }, []);
+
+      const texts = {
+        fr: {
+          title: 'Visite Ferme',
+          subtitle: 'LINNEO / CANNATECH+',
+          newReport: 'Nouveau rapport',
+          savedReports: 'Rapports sauvegardés',
+          save: 'Sauvegarder',
+          export: 'Exporter',
+          noReports: 'Aucun rapport sauvegardé',
+          installApp: 'Installer l\'application',
+          installInstructions: 'Pour installer sur iPhone',
+          howToInstall: 'Comment installer ?',
+          sections: {
+            section1: '1. IDENTITÉ & CONTEXTE',
+            section2: '2. STRUCTURE & INFRASTRUCTURE',
+            section3: '3. PRODUCTION & CAPACITÉ',
+            section4: '4. QUALITÉ PRODUIT',
+            section5: '5. POST-HARVEST & EXPORT',
+            section6: '6. COMPLIANCE & CERTIFICATIONS',
+            section7: '7. LOGISTIQUE & EXPORT',
+            section8: '8. CONDITIONS COMMERCIALES',
+            section9: '9. ENGAGEMENT STRATÉGIQUE',
+            section10: '10. RISQUES & VIGILANCE',
+            section11: '11. NEXT STEPS',
+            section12: 'ÉVALUATION FINALE'
+          }
+        },
+        en: {
+          title: 'Farm Visit',
+          subtitle: 'LINNEO / CANNATECH+',
+          newReport: 'New Report',
+          savedReports: 'Saved Reports',
+          save: 'Save',
+          export: 'Export',
+          noReports: 'No saved reports',
+          installApp: 'Install App',
+          installInstructions: 'To install on iPhone',
+          howToInstall: 'How to install?',
+          sections: {
+            section1: '1. IDENTITY & CONTEXT',
+            section2: '2. STRUCTURE & INFRASTRUCTURE',
+            section3: '3. PRODUCTION & CAPACITY',
+            section4: '4. PRODUCT QUALITY',
+            section5: '5. POST-HARVEST & EXPORT',
+            section6: '6. COMPLIANCE & CERTIFICATIONS',
+            section7: '7. LOGISTICS & EXPORT',
+            section8: '8. COMMERCIAL CONDITIONS',
+            section9: '9. STRATEGIC COMMITMENT',
+            section10: '10. RISKS & WATCHPOINTS',
+            section11: '11. NEXT STEPS',
+            section12: 'FINAL EVALUATION'
+          }
+        }
+      };
+
+      const t = texts[language];
+
+      // Loading screen
+      if (isLoading) {
+        return (
+          <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 flex items-center justify-center">
+            <div className="text-center">
+              <div className="w-16 h-16 border-4 border-blue-400 border-t-transparent rounded-full spinner mx-auto mb-4"></div>
+              <p className="text-white text-lg">Chargement...</p>
+            </div>
+          </div>
+        );
+      }
+
+      // Home screen
+      if (!currentReport) {
+        const storageInfo = storage.getStorageInfo();
+        
+        return (
+          <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 text-white p-4 safe-area-top safe-area-bottom">
+            <div className="max-w-4xl mx-auto">
+              
+              {/* iOS Installation Banner */}
+              {showIOSInstall && (
+                <div className="mb-4 bg-gradient-to-r from-blue-600 to-blue-700 rounded-2xl p-4 shadow-2xl install-banner">
+                  <div className="flex items-start gap-3">
+                    <div className="text-4xl">📱</div>
+                    <div className="flex-1">
+                      <h3 className="font-bold text-lg mb-1">
+                        {t.installApp}
+                      </h3>
+                      <p className="text-sm text-blue-100 mb-3">
+                        {language === 'fr' 
+                          ? 'Installez cette app pour y accéder rapidement depuis votre écran d\'accueil, même hors ligne !'
+                          : 'Install this app for quick access from your home screen, even offline!'}
+                      </p>
+                      <button
+                        onClick={() => setShowInstallHelp(true)}
+                        className="bg-white text-blue-600 px-4 py-2 rounded-lg font-semibold text-sm shadow-md hover:bg-blue-50 active:bg-blue-100 transition-all flex items-center gap-2"
+                      >
+                        <Info size={18} />
+                        {t.howToInstall}
+                      </button>
+                    </div>
+                    <button
+                      onClick={() => setShowIOSInstall(false)}
+                      className="text-blue-200 hover:text-white p-1 active:scale-95 transition-transform"
+                    >
+                      <X size={24} />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Installation Help Modal */}
+              {showInstallHelp && (
+                <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setShowInstallHelp(false)}>
+                  <div className="bg-slate-800 rounded-2xl p-6 max-w-md w-full shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center justify-between mb-4">
+                      <h2 className="text-xl font-bold text-white">{t.installInstructions}</h2>
+                      <button onClick={() => setShowInstallHelp(false)} className="text-slate-400 hover:text-white">
+                        <X size={24} />
+                      </button>
+                    </div>
+                    
+                    <div className="space-y-4 text-slate-200">
+                      <div className="bg-slate-700/50 rounded-xl p-4">
+                        <div className="flex items-start gap-3 mb-3">
+                          <div className="bg-blue-500 text-white w-8 h-8 rounded-full flex items-center justify-center font-bold flex-shrink-0">1</div>
+                          <div>
+                            <p className="font-semibold mb-1">{language === 'fr' ? 'Appuyez sur Partager' : 'Tap Share'}</p>
+                            <p className="text-sm text-slate-300">{language === 'fr' ? 'Cherchez l\'icône' : 'Look for the icon'} <Share size={16} className="inline" /> {language === 'fr' ? 'en bas de Safari' : 'at the bottom of Safari'}</p>
+                          </div>
+                        </div>
+                      </div>
+                      
+                      <div className="bg-slate-700/50 rounded-xl p-4">
+                        <div className="flex items-start gap-3 mb-3">
+                          <div className="bg-blue-500 text-white w-8 h-8 rounded-full flex items-center justify-center font-bold flex-shrink-0">2</div>
+                          <div>
+                            <p className="font-semibold mb-1">{language === 'fr' ? 'Sélectionnez "Sur l\'écran d\'accueil"' : 'Select "Add to Home Screen"'}</p>
+                            <p className="text-sm text-slate-300">{language === 'fr' ? 'Faites défiler le menu et trouvez cette option' : 'Scroll the menu and find this option'}</p>
+                          </div>
+                        </div>
+                      </div>
+                      
+                      <div className="bg-slate-700/50 rounded-xl p-4">
+                        <div className="flex items-start gap-3">
+                          <div className="bg-blue-500 text-white w-8 h-8 rounded-full flex items-center justify-center font-bold flex-shrink-0">3</div>
+                          <div>
+                            <p className="font-semibold mb-1">{language === 'fr' ? 'Appuyez sur "Ajouter"' : 'Tap "Add"'}</p>
+                            <p className="text-sm text-slate-300">{language === 'fr' ? 'L\'icône apparaîtra sur votre écran d\'accueil !' : 'The icon will appear on your home screen!'}</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <button
+                      onClick={() => setShowInstallHelp(false)}
+                      className="w-full mt-6 bg-gradient-to-r from-blue-500 to-emerald-500 text-white py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all active:scale-95"
+                    >
+                      {language === 'fr' ? 'Compris !' : 'Got it!'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Header */}
+              <div className="text-center mb-8 pt-8">
+                <div className="inline-block mb-4">
+                  <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-emerald-500 rounded-3xl shadow-xl flex items-center justify-center transform hover:scale-105 transition-transform">
+                    <span className="text-white text-3xl font-bold">FV</span>
+                  </div>
+                </div>
+                <h1 className="text-4xl md:text-5xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-emerald-400 bg-clip-text text-transparent">
+                  {t.title}
+                </h1>
+                <p className="text-blue-300 text-lg md:text-xl mb-4">{t.subtitle}</p>
+                
+                {/* Language Toggle */}
+                <div className="flex justify-center gap-2">
+                  <button
+                    onClick={() => setLanguage('fr')}
+                    className={`px-6 py-2 rounded-lg font-semibold transition-all active:scale-95 ${
+                      language === 'fr' 
+                        ? 'bg-blue-500 text-white shadow-lg' 
+                        : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                    }`}
+                  >
+                    🇫🇷 FR
+                  </button>
+                  <button
+                    onClick={() => setLanguage('en')}
+                    className={`px-6 py-2 rounded-lg font-semibold transition-all active:scale-95 ${
+                      language === 'en' 
+                        ? 'bg-blue-500 text-white shadow-lg' 
+                        : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                    }`}
+                  >
+                    🇬🇧 EN
+                  </button>
+                </div>
+              </div>
+
+              {/* New Report Button */}
+              <button
+                onClick={createNewReport}
+                className="w-full bg-gradient-to-r from-blue-500 to-emerald-500 text-white py-5 rounded-2xl font-bold text-lg mb-6 shadow-2xl hover:shadow-blue-500/50 transition-all flex items-center justify-center gap-3 active:scale-95"
+              >
+                <Plus size={28} />
+                {t.newReport}
+              </button>
+
+              {/* Saved Reports */}
+              <div className="bg-slate-800/50 backdrop-blur-xl rounded-2xl p-6 shadow-2xl border border-slate-700">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-2xl font-bold">{t.savedReports}</h2>
+                  <span className="bg-blue-500 text-white px-3 py-1 rounded-full text-sm font-semibold">
+                    {savedReports.length}
+                  </span>
+                </div>
+                
+                {/* Storage Info */}
+                <div className="mb-4 p-3 bg-slate-700/50 rounded-xl text-sm text-slate-300 space-y-1">
+                  <div className="flex justify-between">
+                    <span>📊 {language === 'fr' ? 'Rapports' : 'Reports'}:</span>
+                    <span className="font-semibold">{savedReports.length}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>💾 {language === 'fr' ? 'Espace utilisé' : 'Space used'}:</span>
+                    <span className="font-semibold">{storageInfo.used}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>📦 {language === 'fr' ? 'Stockage' : 'Storage'}:</span>
+                    <span className="font-semibold text-green-400">
+                      {typeof(Storage) !== "undefined" ? '✓ Actif' : '✗ Inactif'}
+                    </span>
+                  </div>
+                </div>
+
+                {savedReports.length === 0 ? (
+                  <div className="text-center py-12">
+                    <div className="text-6xl mb-4">📋</div>
+                    <p className="text-slate-400 text-lg">{t.noReports}</p>
+                    <p className="text-slate-500 text-sm mt-2">
+                      {language === 'fr' 
+                        ? 'Créez votre premier rapport pour commencer'
+                        : 'Create your first report to get started'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {savedReports.map(report => (
+                      <div
+                        key={report.id}
+                        className="bg-slate-700/50 rounded-xl p-4 hover:bg-slate-700 transition-all border border-slate-600 hover:border-blue-500"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div
+                            onClick={() => loadReport(report.id)}
+                            className="flex-1 cursor-pointer active:scale-98 transition-transform"
+                          >
+                            <p className="font-bold text-lg text-white mb-1">
+                              {report.farmName || (language === 'fr' ? '📝 Sans nom' : '📝 Unnamed')}
+                            </p>
+                            <p className="text-sm text-slate-400 mb-1">
+                              📅 {new Date(report.date).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-US', { 
+                                year: 'numeric', 
+                                month: 'long', 
+                                day: 'numeric' 
+                              })}
+                            </p>
+                            {report.location && (
+                              <p className="text-xs text-slate-500">📍 {report.location}</p>
+                            )}
+                            {report.lastModified && (
+                              <p className="text-xs text-slate-600 mt-2">
+                                {language === 'fr' ? 'Modifié: ' : 'Modified: '}
+                                {new Date(report.lastModified).toLocaleString(language === 'fr' ? 'fr-FR' : 'en-US')}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => {
+                                setCurrentReport(report);
+                                setTimeout(() => exportToPDF(), 100);
+                              }}
+                              className="text-red-400 hover:text-red-300 p-2 hover:bg-red-500/10 rounded-lg transition-all active:scale-95"
+                              title={language === 'fr' ? 'Exporter en PDF' : 'Export to PDF'}
+                            >
+                              <FileText size={22} />
+                            </button>
+                            <button
+                              onClick={() => deleteReport(report.id)}
+                              className="text-red-400 hover:text-red-300 p-2 hover:bg-red-500/10 rounded-lg transition-all active:scale-95"
+                            >
+                              <Trash2 size={22} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Footer */}
+              <div className="mt-8 text-center text-slate-500 text-sm">
+                <p>© 2025 Linneo / Cannatech+ · v1.0</p>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // Report editing screen
+      return (
+        <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 text-white" style={{minHeight: '-webkit-fill-available'}}>
+          {/* Fixed Header */}
+          <div className="sticky top-0 bg-slate-900/95 backdrop-blur-lg border-b border-slate-700 z-50 shadow-2xl safe-area-top">
+            <div className="max-w-4xl mx-auto px-4 py-3">
+              <div className="flex items-center justify-between mb-2">
+                <button
+                  onClick={() => {
+                    if (window.confirm(language === 'fr' ? 'Retourner à l\'accueil ? (pensez à sauvegarder)' : 'Return to home? (remember to save)')) {
+                      setCurrentReport(null);
+                    }
+                  }}
+                  className="text-blue-400 hover:text-blue-300 flex items-center gap-2 active:scale-95 transition-transform"
+                >
+                  <X size={20} />
+                  <span className="font-semibold">{language === 'fr' ? 'Retour' : 'Back'}</span>
+                </button>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setLanguage(language === 'fr' ? 'en' : 'fr')}
+                    className="px-3 py-1 bg-slate-700 rounded-lg text-sm font-semibold active:scale-95 transition-transform"
+                  >
+                    {language === 'fr' ? '🇬🇧' : '🇫🇷'}
+                  </button>
+                </div>
+              </div>
+              <h1 className="text-xl font-bold bg-gradient-to-r from-blue-400 to-emerald-400 bg-clip-text text-transparent truncate">
+                {currentReport.farmName || (language === 'fr' ? '🆕 Nouvelle visite' : '🆕 New visit')}
+              </h1>
+              <div className="flex gap-2 mt-3">
+                <button
+                  onClick={saveReport}
+                  className="flex-1 bg-gradient-to-r from-blue-500 to-emerald-500 text-white py-3 rounded-xl font-bold shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 active:scale-95"
+                >
+                  <Save size={20} />
+                  {t.save}
+                </button>
+                <button
+                  onClick={() => setShowPhotoModal(true)}
+                  className="bg-purple-600 text-white px-4 py-3 rounded-xl hover:bg-purple-700 transition-all flex items-center gap-2 active:scale-95 shadow-lg relative"
+                  title={language === 'fr' ? 'Photos' : 'Photos'}
+                >
+                  <Camera size={20} />
+                  {photos.length > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center font-bold">
+                      {photos.length}
+                    </span>
+                  )}
+                </button>
+                <button
+                  onClick={exportToPDF}
+                  className="bg-red-600 text-white px-4 py-3 rounded-xl hover:bg-red-700 transition-all flex items-center gap-2 active:scale-95 shadow-lg"
+                  title={language === 'fr' ? 'Exporter en PDF' : 'Export to PDF'}
+                >
+                  <FileText size={20} />
+                </button>
+                <button
+                  onClick={exportReport}
+                  className="bg-slate-700 text-white px-4 py-3 rounded-xl hover:bg-slate-600 transition-all flex items-center gap-2 active:scale-95 shadow-lg"
+                  title={language === 'fr' ? 'Exporter JSON' : 'Export JSON'}
+                >
+                  <FileDown size={20} />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Content */}
+          <div className="max-w-4xl mx-auto px-4 py-6 safe-area-bottom" style={{paddingBottom: 'calc(2rem + env(safe-area-inset-bottom))'}}>
+            <Section title={t.sections.section1} expanded={expandedSections.section1} onToggle={() => toggleSection('section1')}>
+              <FormField label={language === 'fr' ? 'Nom de la ferme *' : 'Farm name *'} value={currentReport.farmName} onChange={(v) => updateField('farmName', v)} required />
+              <FormField label={language === 'fr' ? 'Nom légal' : 'Legal name'} value={currentReport.legalName} onChange={(v) => updateField('legalName', v)} />
+              <FormField label={language === 'fr' ? 'Localisation' : 'Location'} value={currentReport.location} onChange={(v) => updateField('location', v)} />
+              <FormField label={language === 'fr' ? 'Distance aéroport' : 'Airport distance'} value={currentReport.distance} onChange={(v) => updateField('distance', v)} />
+              <FormField label={language === 'fr' ? 'Date visite *' : 'Visit date *'} type="date" value={currentReport.date} onChange={(v) => updateField('date', v)} required />
+              <FormField label={language === 'fr' ? 'Durée' : 'Duration'} value={currentReport.duration} onChange={(v) => updateField('duration', v)} />
+              <FormField label={language === 'fr' ? 'Interlocuteurs' : 'People present'} value={currentReport.people} onChange={(v) => updateField('people', v)} multiline />
+              <FormSelect label={language === 'fr' ? 'Type culture' : 'Cultivation type'} value={currentReport.cultivationType} onChange={(v) => updateField('cultivationType', v)} options={['Indoor', 'Greenhouse', language === 'fr' ? 'Mixte' : 'Mixed']} />
+              <FormField label={language === 'fr' ? 'Surface (m²)' : 'Area (m²)'} type="number" value={currentReport.totalArea} onChange={(v) => updateField('totalArea', v)} />
+              <FormField label={language === 'fr' ? 'Année création' : 'Year established'} type="number" value={currentReport.yearEstablished} onChange={(v) => updateField('yearEstablished', v)} />
+              <FormField label={language === 'fr' ? 'Autres clients' : 'Other clients'} value={currentReport.otherClients} onChange={(v) => updateField('otherClients', v)} multiline />
+              <FormField label={language === 'fr' ? 'Notes générales' : 'General notes'} value={currentReport.generalNotes} onChange={(v) => updateField('generalNotes', v)} multiline />
+            </Section>
+
+            <Section title={t.sections.section2} expanded={expandedSections.section2} onToggle={() => toggleSection('section2')}>
+              <SubSection title={language === 'fr' ? 'BÂTIMENTS' : 'BUILDINGS'}>
+                <FormField label={language === 'fr' ? 'Total rooms' : 'Total rooms'} type="number" value={currentReport.totalRooms} onChange={(v) => updateField('totalRooms', v)} />
+                <FormField label={language === 'fr' ? 'Rooms actives' : 'Active rooms'} type="number" value={currentReport.activeRooms} onChange={(v) => updateField('activeRooms', v)} />
+                <FormField label={language === 'fr' ? 'Taille moyenne (m²)' : 'Avg size (m²)'} type="number" value={currentReport.avgRoomSize} onChange={(v) => updateField('avgRoomSize', v)} />
+                <FormSelect label="Double-tier" value={currentReport.doubleTier} onChange={(v) => updateField('doubleTier', v)} options={[language === 'fr' ? 'Oui' : 'Yes', 'No']} />
+                <FormField label="Irrigation" value={currentReport.irrigation} onChange={(v) => updateField('irrigation', v)} />
+                <FormField label="Climate" value={currentReport.climate} onChange={(v) => updateField('climate', v)} />
+                <FormField label={language === 'fr' ? 'Âge installations' : 'Facility age'} value={currentReport.facilityAge} onChange={(v) => updateField('facilityAge', v)} />
+                <FormField label={language === 'fr' ? 'Observations' : 'Observations'} value={currentReport.fieldObs} onChange={(v) => updateField('fieldObs', v)} multiline />
+              </SubSection>
+              <SubSection title={language === 'fr' ? 'SÉCURITÉ' : 'SECURITY'}>
+                <FormField label={language === 'fr' ? 'Accès sécurisé' : 'Secure access'} value={currentReport.secureAccess} onChange={(v) => updateField('secureAccess', v)} />
+                <FormField label={language === 'fr' ? 'Hygiène' : 'Hygiene'} value={currentReport.hygiene} onChange={(v) => updateField('hygiene', v)} />
+                <FormField label={language === 'fr' ? 'Traçabilité' : 'Traceability'} value={currentReport.traceability} onChange={(v) => updateField('traceability', v)} />
+                <FormSelect label="SOPs" value={currentReport.sops} onChange={(v) => updateField('sops', v)} options={[language === 'fr' ? 'Oui' : 'Yes', 'No']} />
+              </SubSection>
+            </Section>
+
+            <Section title={t.sections.section3} expanded={expandedSections.section3} onToggle={() => toggleSection('section3')}>
+              <FormField label={language === 'fr' ? 'Durée cycle (sem)' : 'Cycle duration (weeks)'} type="number" value={currentReport.cycleDuration} onChange={(v) => updateField('cycleDuration', v)} />
+              <FormField label={language === 'fr' ? 'Récoltes/an' : 'Harvests/year'} type="number" value={currentReport.harvestsYear} onChange={(v) => updateField('harvestsYear', v)} />
+              <FormField label={language === 'fr' ? 'Production actuelle' : 'Current production'} value={currentReport.currentProd} onChange={(v) => updateField('currentProd', v)} />
+              <FormField label={language === 'fr' ? 'Production max' : 'Max production'} value={currentReport.maxRealProd} onChange={(v) => updateField('maxRealProd', v)} />
+              <FormField label={language === 'fr' ? 'Court terme' : 'Short term'} value={currentReport.shortTerm} onChange={(v) => updateField('shortTerm', v)} placeholder="__ kg/mois" />
+              <FormField label={language === 'fr' ? 'Moyen terme' : 'Medium term'} value={currentReport.mediumTerm} onChange={(v) => updateField('mediumTerm', v)} placeholder="__ kg/mois" />
+              <FormField label={language === 'fr' ? 'Long terme' : 'Long term'} value={currentReport.longTerm} onChange={(v) => updateField('longTerm', v)} placeholder="__ kg/mois" />
+            </Section>
+
+            <Section title={t.sections.section4} expanded={expandedSections.section4} onToggle={() => toggleSection('section4')}>
+              <FormField label={language === 'fr' ? 'Taille buds (cm)' : 'Bud size (cm)'} value={currentReport.budSize} onChange={(v) => updateField('budSize', v)} />
+              <FormSelect label={language === 'fr' ? 'Uniformité' : 'Uniformity'} value={currentReport.uniformity} onChange={(v) => updateField('uniformity', v)} options={[language === 'fr' ? 'Faible' : 'Low', language === 'fr' ? 'Moyenne' : 'Medium', language === 'fr' ? 'Élevée' : 'High']} />
+              <FormSelect label={language === 'fr' ? 'Densité' : 'Density'} value={currentReport.density} onChange={(v) => updateField('density', v)} options={[language === 'fr' ? 'Faible' : 'Low', language === 'fr' ? 'Moyenne' : 'Medium', language === 'fr' ? 'Forte' : 'High']} />
+              <FormField label="THC moyen" value={currentReport.avgTHC} onChange={(v) => updateField('avgTHC', v)} />
+              <FormSelect label={language === 'fr' ? 'Génétique stable' : 'Stable genetics'} value={currentReport.stableGen} onChange={(v) => updateField('stableGen', v)} options={[language === 'fr' ? 'Oui' : 'Yes', 'No']} />
+              <FormField label={language === 'fr' ? 'Humidité finale (%)' : 'Final moisture (%)'} type="number" value={currentReport.finalMoisture} onChange={(v) => updateField('finalMoisture', v)} />
+              <FormField label={language === 'fr' ? 'Méthode curing' : 'Curing method'} value={currentReport.curingMethod} onChange={(v) => updateField('curingMethod', v)} />
+            </Section>
+
+            <Section title={t.sections.section5} expanded={expandedSections.section5} onToggle={() => toggleSection('section5')}>
+              <FormSelect label={language === 'fr' ? 'Drying room' : 'Drying room'} value={currentReport.dryingRoom} onChange={(v) => updateField('dryingRoom', v)} options={[language === 'fr' ? 'Oui' : 'Yes', 'No']} />
+              <FormField label={language === 'fr' ? 'Type packaging' : 'Packaging type'} value={currentReport.packagingType} onChange={(v) => updateField('packagingType', v)} />
+              <FormField label={language === 'fr' ? 'Poids/bag' : 'Weight/bag'} value={currentReport.bagWeight} onChange={(v) => updateField('bagWeight', v)} />
+              <FormSelect label="HLVd" value={currentReport.hlvd} onChange={(v) => updateField('hlvd', v)} options={[language === 'fr' ? 'Oui' : 'Yes', 'No']} />
+            </Section>
+
+            <Section title={t.sections.section6} expanded={expandedSections.section6} onToggle={() => toggleSection('section6')}>
+              <FormSelect label="GACP" value={currentReport.gacp} onChange={(v) => updateField('gacp', v)} options={[language === 'fr' ? 'Oui' : 'Yes', language === 'fr' ? 'En cours' : 'In progress', 'No']} />
+              <FormSelect label="GMP" value={currentReport.gmp} onChange={(v) => updateField('gmp', v)} options={[language === 'fr' ? 'Oui' : 'Yes', language === 'fr' ? 'En cours' : 'In progress', language === 'fr' ? 'Via partenaire' : 'Via partner', 'No']} />
+              <FormField label={language === 'fr' ? 'Partenaire GMP' : 'GMP partner'} value={currentReport.gmpPartner} onChange={(v) => updateField('gmpPartner', v)} />
+              <FormSelect label={language === 'fr' ? 'Expérience UE' : 'EU experience'} value={currentReport.gmpEU} onChange={(v) => updateField('gmpEU', v)} options={[language === 'fr' ? 'Oui' : 'Yes', 'No']} />
+            </Section>
+
+            <Section title={t.sections.section7} expanded={expandedSections.section7} onToggle={() => toggleSection('section7')}>
+              <FormSelect label={language === 'fr' ? 'Export UE' : 'EU export'} value={currentReport.euExport} onChange={(v) => updateField('euExport', v)} options={[language === 'fr' ? 'Oui' : 'Yes', 'No']} />
+              <FormField label="Forwarder" value={currentReport.forwarder} onChange={(v) => updateField('forwarder', v)} />
+              <FormField label="Incoterm" value={currentReport.incoterm} onChange={(v) => updateField('incoterm', v)} />
+              <FormField label={language === 'fr' ? 'Délai export' : 'Export timeline'} value={currentReport.exportTimeline} onChange={(v) => updateField('exportTimeline', v)} />
+            </Section>
+
+            <Section title={t.sections.section8} expanded={expandedSections.section8} onToggle={() => toggleSection('section8')}>
+              <FormField label="Greenhouse FOB (€/kg)" type="number" value={currentReport.greenhouseFOB} onChange={(v) => updateField('greenhouseFOB', v)} />
+              <FormField label="Indoor FOB (€/kg)" type="number" value={currentReport.indoorFOB} onChange={(v) => updateField('indoorFOB', v)} />
+              <FormField label="MOQ" value={currentReport.moq} onChange={(v) => updateField('moq', v)} />
+              <FormSelect label={language === 'fr' ? 'Flexibilité' : 'Flexibility'} value={currentReport.volumeFlex} onChange={(v) => updateField('volumeFlex', v)} options={[language === 'fr' ? 'Faible' : 'Low', language === 'fr' ? 'Moyenne' : 'Medium', language === 'fr' ? 'Élevée' : 'High']} />
+              <FormField label={language === 'fr' ? 'Conditions paiement' : 'Payment terms'} value={currentReport.paymentTerms} onChange={(v) => updateField('paymentTerms', v)} />
+            </Section>
+
+            <Section title={t.sections.section9} expanded={expandedSections.section9} onToggle={() => toggleSection('section9')}>
+              <FormSelect label={language === 'fr' ? 'Intérêt Linneo' : 'Linneo interest'} value={currentReport.linneoInterest} onChange={(v) => updateField('linneoInterest', v)} options={[language === 'fr' ? 'Faible' : 'Low', language === 'fr' ? 'Moyen' : 'Medium', language === 'fr' ? 'Fort' : 'High']} />
+              <FormSelect label="LOI" value={currentReport.loiCapability} onChange={(v) => updateField('loiCapability', v)} options={[language === 'fr' ? 'Oui' : 'Yes', 'No']} />
+              <FormField label={language === 'fr' ? 'Analyse comportementale' : 'Behavioral analysis'} value={currentReport.behavioralAnalysis} onChange={(v) => updateField('behavioralAnalysis', v)} multiline />
+            </Section>
+
+            <Section title={t.sections.section10} expanded={expandedSections.section10} onToggle={() => toggleSection('section10')}>
+              <FormField label={language === 'fr' ? 'Risques production' : 'Production risks'} value={currentReport.prodRisks} onChange={(v) => updateField('prodRisks', v)} multiline />
+              <FormField label={language === 'fr' ? 'Risques qualité' : 'Quality risks'} value={currentReport.qualityRisks} onChange={(v) => updateField('qualityRisks', v)} multiline />
+              <FormField label={language === 'fr' ? 'Risques réglementaires' : 'Regulatory risks'} value={currentReport.regRisks} onChange={(v) => updateField('regRisks', v)} multiline />
+            </Section>
+
+            <Section title={t.sections.section11} expanded={expandedSections.section11} onToggle={() => toggleSection('section11')}>
+              <FormSelect label="Samples" value={currentReport.samples} onChange={(v) => updateField('samples', v)} options={[language === 'fr' ? 'Oui' : 'Yes', 'No']} />
+              <FormField label={language === 'fr' ? 'Quantité' : 'Quantity'} value={currentReport.sampleQty} onChange={(v) => updateField('sampleQty', v)} />
+              <FormField label={language === 'fr' ? 'Délai' : 'Timeline'} value={currentReport.sampleTimeline} onChange={(v) => updateField('sampleTimeline', v)} />
+              <FormSelect label={language === 'fr' ? 'Nouvelle visite' : 'New visit'} value={currentReport.newVisit} onChange={(v) => updateField('newVisit', v)} options={[language === 'fr' ? 'Oui' : 'Yes', 'No']} />
+            </Section>
+
+            <Section title={t.sections.section12} expanded={expandedSections.section12} onToggle={() => toggleSection('section12')}>
+              <RatingField label={language === 'fr' ? 'Fiabilité' : 'Reliability'} value={currentReport.reliabilityRating} onChange={(v) => updateField('reliabilityRating', v)} />
+              <RatingField label={language === 'fr' ? 'Qualité' : 'Quality'} value={currentReport.qualityRating} onChange={(v) => updateField('qualityRating', v)} />
+              <RatingField label={language === 'fr' ? 'Capacité' : 'Capacity'} value={currentReport.capacityRating} onChange={(v) => updateField('capacityRating', v)} />
+              <RatingField label="Compliance" value={currentReport.complianceRating} onChange={(v) => updateField('complianceRating', v)} />
+              <RatingField label={language === 'fr' ? 'Prix' : 'Price'} value={currentReport.priceRating} onChange={(v) => updateField('priceRating', v)} />
+              <RatingField label={language === 'fr' ? 'Vision long terme' : 'Long-term vision'} value={currentReport.visionRating} onChange={(v) => updateField('visionRating', v)} />
+              
+              <div className="mt-6 p-5 bg-gradient-to-r from-blue-500/20 to-emerald-500/20 rounded-xl border-2 border-blue-400/30">
+                <label className="block text-sm font-bold mb-3 text-blue-300 uppercase tracking-wide">
+                  {language === 'fr' ? '🎯 DÉCISION FINALE' : '🎯 FINAL DECISION'}
+                </label>
+                <div className="flex gap-2 flex-wrap">
+                  {['GO PRIORITAIRE', 'BACKUP', 'NO GO'].map(option => (
+                    <button
+                      key={option}
+                      onClick={() => updateField('decision', option)}
+                      className={`flex-1 min-w-[100px] py-3 px-2 rounded-xl font-bold transition-all text-sm active:scale-95 ${
+                        currentReport.decision === option
+                          ? 'bg-gradient-to-r from-blue-500 to-emerald-500 text-white shadow-xl scale-105'
+                          : 'bg-slate-700/50 text-slate-300 hover:bg-slate-700'
+                      }`}
+                    >
+                      {option}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <FormField label={language === 'fr' ? 'Commentaire Javier (Linneo)' : 'Javier comment (Linneo)'} value={currentReport.javierComment} onChange={(v) => updateField('javierComment', v)} multiline />
+              <FormField label={language === 'fr' ? 'Commentaire Cannatech+' : 'Cannatech+ comment'} value={currentReport.cannatechComment} onChange={(v) => updateField('cannatechComment', v)} multiline />
+              <FormField label={language === 'fr' ? 'Résumé (5 lignes max)' : 'Summary (5 lines max)'} value={currentReport.summary} onChange={(v) => updateField('summary', v)} multiline />
+            </Section>
+
+            {/* Bottom Save Reminder */}
+            <div className="mt-8 bg-gradient-to-r from-blue-500/10 to-emerald-500/10 border border-blue-400/30 rounded-xl p-4 text-center">
+              <p className="text-blue-300 text-sm mb-3">
+                {language === 'fr' ? '💡 N\'oubliez pas de sauvegarder vos modifications !' : '💡 Don\'t forget to save your changes!'}
+              </p>
+              <button
+                onClick={saveReport}
+                className="bg-gradient-to-r from-blue-500 to-emerald-500 text-white px-8 py-3 rounded-xl font-bold shadow-lg hover:shadow-xl transition-all active:scale-95 inline-flex items-center gap-2"
+              >
+                <Save size={20} />
+                {t.save}
+              </button>
+            </div>
+          </div>
+
+          {/* Photo Modal */}
+          {showPhotoModal && (
+            <div className="fixed inset-0 bg-black/90 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setShowPhotoModal(false)}>
+              <div className="bg-slate-800 rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                <div className="sticky top-0 bg-slate-800 border-b border-slate-700 p-4 flex items-center justify-between z-10">
+                  <h2 className="text-xl font-bold text-white">
+                    📸 {language === 'fr' ? 'Photos' : 'Photos'} ({photos.length})
+                  </h2>
+                  <button onClick={() => setShowPhotoModal(false)} className="text-slate-400 hover:text-white p-2">
+                    <X size={24} />
+                  </button>
+                </div>
+                
+                <div className="p-4">
+                  {/* Action Buttons */}
+                  <div className="flex gap-2 mb-6">
+                    <button
+                      onClick={handleTakePhoto}
+                      className="flex-1 bg-gradient-to-r from-blue-500 to-blue-600 text-white py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all active:scale-95 flex items-center justify-center gap-2"
+                    >
+                      <Camera size={20} />
+                      {language === 'fr' ? 'Prendre photo' : 'Take Photo'}
+                    </button>
+                    <button
+                      onClick={handleSelectPhoto}
+                      className="flex-1 bg-gradient-to-r from-purple-500 to-purple-600 text-white py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all active:scale-95 flex items-center justify-center gap-2"
+                    >
+                      <Image size={20} />
+                      {language === 'fr' ? 'Galerie' : 'Gallery'}
+                    </button>
+                  </div>
+
+                  {/* Photos Grid */}
+                  {photos.length === 0 ? (
+                    <div className="text-center py-12">
+                      <Camera size={64} className="mx-auto text-slate-600 mb-4" />
+                      <p className="text-slate-400 text-lg">
+                        {language === 'fr' ? 'Aucune photo ajoutée' : 'No photos added'}
+                      </p>
+                      <p className="text-slate-500 text-sm mt-2">
+                        {language === 'fr' ? 'Prenez des photos de la ferme pour enrichir votre rapport' : 'Take photos of the farm to enrich your report'}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {photos.map((photo, index) => (
+                        <div key={photo.id} className="bg-slate-700/50 rounded-xl overflow-hidden border border-slate-600">
+                          <div className="relative">
+                            <img 
+                              src={photo.data} 
+                              alt={`Photo ${index + 1}`}
+                              className="w-full h-64 object-cover"
+                            />
+                            <div className="absolute top-2 right-2 flex gap-2">
+                              <button
+                                onClick={() => deletePhoto(photo.id)}
+                                className="bg-red-500 text-white p-2 rounded-lg shadow-lg hover:bg-red-600 transition-all active:scale-95"
+                              >
+                                <Trash2 size={18} />
+                              </button>
+                            </div>
+                            <div className="absolute bottom-2 left-2 bg-black/70 text-white px-3 py-1 rounded-lg text-sm">
+                              Photo {index + 1}
+                            </div>
+                          </div>
+                          <div className="p-4">
+                            <label className="block text-sm font-semibold mb-2 text-slate-300">
+                              {language === 'fr' ? 'Légende (optionnel)' : 'Caption (optional)'}
+                            </label>
+                            <textarea
+                              value={photo.caption || ''}
+                              onChange={(e) => updatePhotoCaption(photo.id, e.target.value)}
+                              placeholder={language === 'fr' ? 'Ajoutez une description...' : 'Add a description...'}
+                              className="w-full bg-slate-600 text-white px-3 py-2 rounded-lg border border-slate-500 focus:border-blue-400 focus:outline-none resize-none"
+                              rows={2}
+                            />
+                            <p className="text-xs text-slate-500 mt-2">
+                              {new Date(photo.timestamp).toLocaleString(language === 'fr' ? 'fr-FR' : 'en-US')}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Close Button */}
+                  <button
+                    onClick={() => setShowPhotoModal(false)}
+                    className="w-full mt-6 bg-slate-700 text-white py-3 rounded-xl font-semibold hover:bg-slate-600 transition-all active:scale-95"
+                  >
+                    {language === 'fr' ? 'Fermer' : 'Close'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Component definitions
+    function Section({ title, expanded, onToggle, children }) {
+      return (
+        <div className="mb-4 bg-slate-800/50 backdrop-blur-xl rounded-2xl shadow-2xl overflow-hidden border border-slate-700">
+          <button
+            onClick={onToggle}
+            className="w-full px-5 py-4 flex items-center justify-between bg-gradient-to-r from-blue-900/40 to-slate-800/40 hover:from-blue-900/60 hover:to-slate-800/60 transition-all active:scale-98"
+          >
+            <h2 className="text-lg font-bold text-blue-300">{title}</h2>
+            {expanded ? <ChevronUp className="text-blue-400" size={24} /> : <ChevronDown className="text-blue-400" size={24} />}
+          </button>
+          {expanded && (
+            <div className="p-5 space-y-4">
+              {children}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function SubSection({ title, children }) {
+      return (
+        <div className="pl-3 border-l-2 border-blue-500/30 space-y-4 my-4">
+          <h3 className="text-sm font-bold text-blue-400 uppercase tracking-wide">{title}</h3>
+          {children}
+        </div>
+      );
+    }
+
+    function FormField({ label, value, onChange, type = 'text', multiline = false, placeholder = '', required = false }) {
+      return (
+        <div>
+          <label className="block text-sm font-semibold mb-2 text-slate-300">
+            {label}
+            {required && <span className="text-red-400 ml-1">*</span>}
+          </label>
+          {multiline ? (
+            <textarea
+              value={value || ''}
+              onChange={(e) => onChange(e.target.value)}
+              className="w-full bg-slate-700/50 text-white px-4 py-3 rounded-xl border-2 border-slate-600 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-400/50 transition-all resize-none"
+              rows={3}
+              placeholder={placeholder}
+              required={required}
+            />
+          ) : (
+            <input
+              type={type}
+              value={value || ''}
+              onChange={(e) => onChange(e.target.value)}
+              className="w-full bg-slate-700/50 text-white px-4 py-3 rounded-xl border-2 border-slate-600 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-400/50 transition-all"
+              placeholder={placeholder}
+              required={required}
+            />
+          )}
+        </div>
+      );
+    }
+
+    function FormSelect({ label, value, onChange, options }) {
+      return (
+        <div>
+          <label className="block text-sm font-semibold mb-2 text-slate-300">{label}</label>
+          <select
+            value={value || ''}
+            onChange={(e) => onChange(e.target.value)}
+            className="w-full bg-slate-700/50 text-white px-4 py-3 rounded-xl border-2 border-slate-600 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-400/50 transition-all"
+          >
+            <option value="">--</option>
+            {options.map(opt => (
+              <option key={opt} value={opt}>{opt}</option>
+            ))}
+          </select>
+        </div>
+      );
+    }
+
+    function RatingField({ label, value, onChange }) {
+      return (
+        <div>
+          <label className="block text-sm font-semibold mb-3 text-slate-300">{label}</label>
+          <div className="flex gap-2">
+            {[1, 2, 3, 4, 5].map(rating => (
+              <button
+                key={rating}
+                onClick={() => onChange(rating)}
+                className={`flex-1 py-3 rounded-xl font-bold transition-all active:scale-95 ${
+                  value === rating
+                    ? 'bg-gradient-to-r from-blue-500 to-emerald-500 text-white shadow-lg scale-110'
+                    : 'bg-slate-700/50 text-slate-400 hover:bg-slate-700 hover:text-white'
+                }`}
+              >
+                {rating}
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    function getEmptyFormData() {
+      return {
+        legalName: '', location: '', distance: '', duration: '', people: '', cultivationType: '',
+        totalArea: '', yearEstablished: '', otherClients: '', generalNotes: '', totalRooms: '',
+        activeRooms: '', plannedRooms: '', avgRoomSize: '', doubleTier: '', irrigation: '',
+        climate: '', nutrients: '', facilityAge: '', maintenance: '', fieldObs: '', secureAccess: '',
+        hygiene: '', flowSep: '', traceability: '', sops: '', cycleDuration: '', harvestsYear: '',
+        roomRotation: '', avgYield: '', yieldVar: '', currentProd: '', maxTheoProd: '',
+        maxRealProd: '', bottleneck: '', shortTerm: '', mediumTerm: '', longTerm: '',
+        secureCapacity: '', budSize: '', uniformity: '', density: '', trimQuality: '', popcorn: '',
+        flowerRatio: '', avgTHC: '', batchVar: '', stableGen: '', finalMoisture: '',
+        curingMethod: '', curingDuration: '', dryingRoom: '', batchSep: '', packagingType: '',
+        bagWeight: '', hlvd: '', gacp: '', gmp: '', gmpPartner: '', gmpEU: '', euExport: '',
+        forwarder: '', incoterm: '', exportTimeline: '', greenhouseFOB: '', indoorFOB: '',
+        moq: '', volumeFlex: '', paymentTerms: '', linneoInterest: '', loiCapability: '',
+        behavioralAnalysis: '', prodRisks: '', qualityRisks: '', regRisks: '', samples: '',
+        sampleQty: '', sampleTimeline: '', newVisit: '', reliabilityRating: null,
+        qualityRating: null, capacityRating: null, complianceRating: null, priceRating: null,
+        visionRating: null, decision: '', javierComment: '', cannatechComment: '', summary: ''
+      };
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<FarmVisitApp />);
+  </script>
+</body>
+</html>
